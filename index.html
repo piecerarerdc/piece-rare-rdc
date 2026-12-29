@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pièce Rare RDC</title>
+<style>
+body{font-family:Arial,sans-serif;margin:0;background:#f4f6f8;color:#17202a}
+header{background:#0b3d2e;color:white;padding:22px 16px}
+h1{margin:0;font-size:28px} header p{margin:6px 0 0;opacity:.9}
+main{max-width:760px;margin:auto;padding:16px}
+.services{display:grid;grid-template-columns:1fr;gap:10px;margin:14px 0}
+button{background:#f5b301;border:0;border-radius:12px;padding:15px;font-size:16px;font-weight:bold;cursor:pointer}
+button.second{background:#0b3d2e;color:white}
+.card{background:white;border-radius:14px;padding:16px;margin:12px 0;box-shadow:0 2px 8px #0001}
+input,select,textarea{width:100%;box-sizing:border-box;padding:13px;margin:6px 0;border:1px solid #ccd;border-radius:10px;font-size:16px}
+.price{color:#0b3d2e;font-size:22px;font-weight:bold}
+.badge{display:inline-block;background:#e8f5ee;color:#0b3d2e;padding:4px 9px;border-radius:20px;font-size:13px}
+small{color:#667}
+</style>
+</head>
+<body>
+<header>
+<h1>🔧 Pièce Rare RDC</h1>
+<p>Pièces introuvables et voitures accidentées dans toute la RDC</p>
+</header>
+<main>
+<div class="services">
+<button onclick="filtrer('demande')">🔎 Je cherche une pièce introuvable</button>
+<button onclick="filtrer('piece')">⚙️ Je vends des pièces d'occasion</button>
+<button onclick="filtrer('voiture')">🚗 Je vends ma voiture accidentée</button>
+<button class="second" onclick="filtrer('tout')">Voir toutes les annonces</button>
+</div>
+
+<div class="card">
+<h2>Rechercher</h2>
+<input id="recherche" placeholder="Marque, modèle, pièce ou ville" oninput="afficher()">
+</div>
+
+<div class="card" id="compte">
+<h2>Mon compte</h2>
+<p id="etat">Non connecté</p>
+<input id="email" type="email" placeholder="Email">
+<input id="motdepasse" type="password" placeholder="Mot de passe">
+<button onclick="inscrire()">Créer mon compte</button>
+<button class="second" onclick="connecter()">Me connecter</button>
+<button onclick="deconnecter()">Me déconnecter</button>
+</div>
+
+<div class="card">
+<h2>Publier une annonce</h2>
+<select id="type">
+<option value="demande">Je cherche une pièce</option>
+<option value="piece">Je vends une pièce</option>
+<option value="voiture">Je vends une voiture accidentée</option>
+</select>
+<input id="titre" placeholder="Titre, exemple : Phare Toyota Corolla">
+<input id="marque" placeholder="Marque">
+<input id="modele" placeholder="Modèle">
+<input id="annee" placeholder="Année">
+<input id="ville" placeholder="Ville">
+<input id="prix" type="number" placeholder="Prix en dollars">
+<input id="telephone" placeholder="Numéro WhatsApp">
+<textarea id="description" placeholder="Description"></textarea>
+<button onclick="publier()">Publier</button>
+</div>
+
+<h2>Annonces</h2>
+<div id="annonces">Chargement...</div>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+firebase.initializeApp({
+apiKey:"AIzaSyBdX23HLuJk2J8sEdBB6FoXiLU-OTs_BHk",
+authDomain:"piece-rare-rdc.firebaseapp.com",
+projectId:"piece-rare-rdc",
+storageBucket:"piece-rare-rdc.firebasestorage.app",
+messagingSenderId:"738042651360",
+appId:"1:738042651360:web:a6baa56c754d74b72e2685"
+});
+const auth=firebase.auth(), db=firebase.firestore();
+let toutes=[], filtre="tout";
+const noms={demande:"Recherche de pièce",piece:"Pièce à vendre",voiture:"Voiture accidentée"};
+
+auth.onAuthStateChanged(u=>{
+document.getElementById("etat").textContent=u?("Connecté : "+u.email):"Non connecté";
+});
+function inscrire(){auth.createUserWithEmailAndPassword(email.value,motdepasse.value).then(()=>alert("Compte créé")).catch(e=>alert(e.message))}
+function connecter(){auth.signInWithEmailAndPassword(email.value,motdepasse.value).then(()=>alert("Bienvenue")).catch(e=>alert(e.message))}
+function deconnecter(){auth.signOut()}
+function filtrer(t){filtre=t;afficher()}
+
+async function publier(){
+const u=auth.currentUser;
+if(!u){alert("Connecte-toi d'abord");return}
+await db.collection("annonces").add({
+type:type.value,titre:titre.value,marque:marque.value,modele:modele.value,
+annee:annee.value,ville:ville.value,prix:Number(prix.value||0),
+telephone:telephone.value,description:description.value,
+vendeurId:u.uid,date:firebase.firestore.FieldValue.serverTimestamp()
+});
+alert("Annonce publiée");
+}
+
+db.collection("annonces").orderBy("date","desc").onSnapshot(s=>{
+toutes=s.docs.map(d=>({id:d.id,...d.data()}));afficher();
+},e=>{annonces.textContent="Erreur : "+e.message});
+
+function afficher(){
+const q=recherche.value.toLowerCase();
+const liste=toutes.filter(a=>
+(filtre==="tout"||a.type===filtre)&&
+JSON.stringify(a).toLowerCase().includes(q));
+annonces.innerHTML=liste.length?liste.map(a=>`
+<div class="card">
+<span class="badge">${noms[a.type]||a.type}</span>
+<h3>${a.titre||"Sans titre"}</h3>
+<p>${a.marque||""} ${a.modele||""} ${a.annee||""}</p>
+<p>📍 ${a.ville||""}</p>
+<p>${a.description||""}</p>
+<p class="price">${a.prix?a.prix+" $":"Prix à discuter"}</p>
+<a href="https://wa.me/${(a.telephone||"").replace(/\D/g,"")}" target="_blank">
+<button>Contacter sur WhatsApp</button></a>
+</div>`).join(""):"<div class='card'>Aucune annonce pour le moment.</div>";
+}
+</script>
+</body>
+</html>
