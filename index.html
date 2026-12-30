@@ -62,6 +62,7 @@ small{color:#667}
 <input id="prix" type="number" placeholder="Prix en dollars">
 <input id="telephone" placeholder="Numéro WhatsApp">
 <textarea id="description" placeholder="Description"></textarea>
+  <label>📸 Photo de la pièce</label><input id="photo" type="file" accept="image/*"><img id="apercu" style="width:100%;display:none;border-radius:12px;margin:8px 0">
 <button onclick="publier()">Publier</button>
 </div>
 
@@ -92,7 +93,7 @@ function inscrire(){auth.createUserWithEmailAndPassword(email.value,motdepasse.v
 function connecter(){auth.signInWithEmailAndPassword(email.value,motdepasse.value).then(()=>alert("Bienvenue")).catch(e=>alert(e.message))}
 function deconnecter(){auth.signOut()}
 function filtrer(t){filtre=t;afficher()}
-
+let photoData="";photo.onchange=()=>{const f=photo.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement("canvas");const s=Math.min(1,800/img.width);c.width=img.width*s;c.height=img.height*s;c.getContext("2d").drawImage(img,0,0,c.width,c.height);photoData=c.toDataURL("image/jpeg",0.7);apercu.src=photoData;apercu.style.display="block"};img.src=URL.createObjectURL(f)};
 async function publier(){
 const u=auth.currentUser;
 if(!u){alert("Connecte-toi d'abord");return}
@@ -100,7 +101,7 @@ await db.collection("annonces").add({
 type:type.value,titre:titre.value,marque:marque.value,modele:modele.value,
 annee:annee.value,ville:ville.value,prix:Number(prix.value||0),
 telephone:telephone.value,description:description.value,
-vendeurId:u.uid,date:firebase.firestore.FieldValue.serverTimestamp()
+photo:photoData,vendeurId:u.uid,date:firebase.firestore.FieldValue.serverTimestamp()
 });
 alert("Annonce publiée");
 }
@@ -116,6 +117,7 @@ const liste=toutes.filter(a=>
 JSON.stringify(a).toLowerCase().includes(q));
 annonces.innerHTML=liste.length?liste.map(a=>`
 <div class="card">
+${a.photo?`<img src="${a.photo}" style="width:100%;border-radius:12px;margin:8px 0">`:""}
 <span class="badge">${noms[a.type]||a.type}</span>
 <h3>${a.titre||"Sans titre"}</h3>
 <p>${a.marque||""} ${a.modele||""} ${a.annee||""}</p>
